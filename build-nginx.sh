@@ -18,10 +18,10 @@ NGINX_SIGNING_KEY_FPRS=(
 OPENSSL_VER="4.1.0"
 OPENSSL_SHA256="50c17baf54cb008f6ce42d50deb4b28050a1aad711636cabd4b241c7e90cc2fd"
 
-HEADERS_MORE_REF="0bf283ff92017acd616814b0e5153e0ccf93e2c9" # identical to v0.40
+HEADERS_MORE_REF="e30b10e0bb1cfb042d76ba3a865410ff95d65660" # v0.42
 
-NGX_BROTLI_REF="a71f9312c2deb28875acc7bacfdd5695a111aa53" # 9 commits ahead of v1.0.0rc
-BROTLI_REF="028fb5a23661f123017c060daa546b55cf4bde29" # v1.2.0
+NGX_BROTLI_REF="53e0fb55f250f48fe80c0ddbf6c0f7103cdbaae1" # updates Brotli submodule to v1.2.1
+BROTLI_REF="db24a98aed38a16de78cc05ca15cdd8dc2a0d92d" # v1.2.1
 
 BUILD_CFLAGS="-march=native -mtune=native -flto=auto"
 BUILD_LDFLAGS="-flto=auto"
