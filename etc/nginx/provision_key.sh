@@ -1,5 +1,7 @@
 #!/bin/bash
 
+set -eu
+
 install -d -o root -g root -m 0700 /etc/nginx/quic
 
 cd /etc/nginx/quic
