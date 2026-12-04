@@ -7,7 +7,7 @@ set -Eeuo pipefail
 
 # apt-get update && apt-cache showsrc nginx | awk '$1 == "Version:" { print $2; exit }'
 NGINX_TRACK="stable"
-NGINX_DEB_VERSION="1.30.8-1~bookworm"
+NGINX_DEB_VERSION="1.30.8-1~trixie"
 NGINX_UPSTREAM_VERSION="1.30.8"
 NGINX_SIGNING_KEY_FPRS=(
 	"8540A6F18833A80E9C1653A42FD21310B49F6B46" # signing-key-2@nginx.com
@@ -98,8 +98,8 @@ if [ "$(dpkg --print-architecture)" != "amd64" ]; then
 	exit 1
 fi
 
-if [ "${CODENAME}" != "bookworm" ]; then
-	print_log "ERROR: This script is pinned to bookworm; detected ${CODENAME}. Aborting."
+if [ "${CODENAME}" != "trixie" ]; then
+	print_log "ERROR: This script is pinned to trixie; detected ${CODENAME}. Aborting."
 
 	exit 1
 fi
