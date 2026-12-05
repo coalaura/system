@@ -9,14 +9,20 @@ Common, optimized, opinionated linux system/server configurations.
 └── etc/
     ├── dovecot/
     │   ├── README.md
-    │   ├── users.example
+    │   ├── users
     │   └── conf.d/
     │       └── 99-mailserver.conf
+    ├── letsencrypt/
+    │   └── cli.ini
     ├── nginx/
+    │   ├── common.conf
     │   ├── mime.types
     │   ├── nginx.conf # for dedicated
     │   ├── nginx.vps.conf # for small VPS
-    │   └── wall.conf
+    │   ├── nwall.rules
+    │   ├── provision_key.sh
+    │   └── snippets/
+    │       └── server-headers.conf
     ├── opendkim/
     │   ├── README.md
     │   ├── InternalHosts
@@ -52,4 +58,4 @@ Common, optimized, opinionated linux system/server configurations.
 - Nginx uses [nwall](https://github.com/coalaura/nwall) for high-performance bot blocking.
 - MOTD scripts must be executable: `chmod +x`.
 - Test SSH configuration before restarting: `sshd -t`.
-- Mail configuration uses Postfix, Dovecot, and OpenDKIM with virtual Maildir users, TLS-only SMTP submission, Dovecot LMTP delivery and DKIM signing. See the service-specific READMEs.
+- The OpenDKIM, Postfix, and Dovecot configurations are deprecated. Use [coalaura/outboxd](https://github.com/coalaura/outboxd) instead.
