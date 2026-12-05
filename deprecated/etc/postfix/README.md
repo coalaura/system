@@ -1,5 +1,7 @@
 # Postfix
 
+Deprecated. Use [coalaura/outboxd](https://github.com/coalaura/outboxd) instead.
+
 This directory configures Postfix for:
 
 - receiving Internet mail on TCP/25;

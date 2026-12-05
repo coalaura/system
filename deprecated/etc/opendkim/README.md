@@ -1,5 +1,7 @@
 # OpenDKIM
 
+Deprecated. Use [coalaura/outboxd](https://github.com/coalaura/outboxd) instead.
+
 This directory configures OpenDKIM to sign mail from `example.com`.
 
 The intended security model is:

@@ -1,5 +1,7 @@
 # Dovecot
 
+Deprecated. Use [coalaura/outboxd](https://github.com/coalaura/outboxd) instead.
+
 This directory configures Dovecot for:
 
 - virtual mail users only;
@@ -113,7 +115,7 @@ sudo install \
   -o root \
   -g dovecot \
   -m 0640 \
-  etc/dovecot/users.example \
+  deprecated/etc/dovecot/users \
   /etc/dovecot/users
 ```
 

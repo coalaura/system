@@ -6,12 +6,28 @@ Common, optimized, opinionated linux system/server configurations.
 
 ```text
 ├── build-nginx.sh
+├── deprecated/
+│   └── etc/
+│       ├── dovecot/
+│       │   ├── README.md
+│       │   ├── users
+│       │   └── conf.d/
+│       │       └── 99-mailserver.conf
+│       ├── opendkim/
+│       │   ├── README.md
+│       │   ├── InternalHosts
+│       │   ├── KeyTable
+│       │   ├── SigningTable
+│       │   └── TrustedHosts
+│       ├── postfix/
+│       │   ├── README.md
+│       │   ├── main.cf
+│       │   ├── master.cf
+│       │   ├── sender_login
+│       │   └── virtual_mailbox
+│       ├── mailname
+│       └── opendkim.conf
 └── etc/
-    ├── dovecot/
-    │   ├── README.md
-    │   ├── users
-    │   └── conf.d/
-    │       └── 99-mailserver.conf
     ├── letsencrypt/
     │   └── cli.ini
     ├── nginx/
@@ -23,18 +39,6 @@ Common, optimized, opinionated linux system/server configurations.
     │   ├── provision_key.sh
     │   └── snippets/
     │       └── server-headers.conf
-    ├── opendkim/
-    │   ├── README.md
-    │   ├── InternalHosts
-    │   ├── KeyTable
-    │   ├── SigningTable
-    │   └── TrustedHosts
-    ├── postfix/
-    │   ├── README.md
-    │   ├── main.cf
-    │   ├── master.cf
-    │   ├── sender_login
-    │   └── virtual_mailbox
     ├── ssh/
     │   └── sshd_config
     ├── unbound/
@@ -43,19 +47,17 @@ Common, optimized, opinionated linux system/server configurations.
     │       ├── dot.conf
     │       ├── remote-control.conf
     │       └── root-auto-trust-anchor-file.conf
-    ├── update-motd.d/
-    │   ├── 00-welcome
-    │   ├── 10-sysinfo
-    │   ├── 20-updates
-    │   └── 98-reboot-required
-    ├── mailname
-    └── opendkim.conf
+    └── update-motd.d/
+        ├── 00-welcome
+        ├── 10-sysinfo
+        ├── 20-updates
+        └── 98-reboot-required
 ```
 
 ## Notes
 
-- Nginx is self-compiled with PQ, HTTP/3 and `headers-more-nginx-module` support; see [build-nginx.sh](build-nginx.sh).
+- Nginx is self-compiled with PQ, HTTP/3, Brotli and `headers-more-nginx-module` support; see [build-nginx.sh](build-nginx.sh).
 - Nginx uses [nwall](https://github.com/coalaura/nwall) for high-performance bot blocking.
 - MOTD scripts must be executable: `chmod +x`.
 - Test SSH configuration before restarting: `sshd -t`.
-- The OpenDKIM, Postfix, and Dovecot configurations are deprecated. Use [coalaura/outboxd](https://github.com/coalaura/outboxd) instead.
+- The OpenDKIM, Postfix, and Dovecot configurations are deprecated and kept in [deprecated/etc/](deprecated/etc/). Use [coalaura/outboxd](https://github.com/coalaura/outboxd) instead.
