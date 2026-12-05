@@ -40,12 +40,14 @@ if [ -z "$ALGO" ]; then
 	ALGO="N/A"
 fi
 
-if [[ "$ALGO" =~ sntrup761|mlkem768 ]]; then
-	printf " \e[0;32m(^_^)"
+if [[ "$ALGO" =~ sntrup761 ]]; then
+	printf " \e[0;32m(^_^)\e[0;90m sntrup\e[0m"
+elif [[ "$ALGO" =~ mlkem768 ]]; then
+	printf " \e[0;32m(^_^)\e[0;90m mlkem\e[0m"
 elif [[ "$ALGO" = "N/A" ]]; then
-	printf " \e[0;34m(._.)"
+	printf " \e[0;34m(._.)\e[0;90m n/a\e[0m"
 else
-	printf " \e[0;33m(>_<)"
+	printf " \e[0;33m(>_<)\e[0;90m %s\e[0m" $ALGO
 fi
 
 if [ -n "$PING" ]; then
