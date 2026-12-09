@@ -19,6 +19,7 @@ OPENSSL_VER="4.1.1"
 OPENSSL_SHA256="cb6a1080edd2f71fd0cf785d57df479fe67998aa166151f407cb50e50db8fc62"
 
 HEADERS_MORE_REF="e30b10e0bb1cfb042d76ba3a865410ff95d65660" # v0.42
+NWALL_REF="2399ba8a2d8db84ed0b89591f72920783ba29cd1"
 
 NGX_BROTLI_REF="53e0fb55f250f48fe80c0ddbf6c0f7103cdbaae1" # updates Brotli submodule to v1.2.1
 BROTLI_REF="db24a98aed38a16de78cc05ca15cdd8dc2a0d92d" # v1.2.1
@@ -155,6 +156,23 @@ if [ ! -f "${WORKDIR}/headers-more-nginx-module/config" ]; then
 fi
 
 print_log "headers-more pinned commit verified"
+
+# nwall Module
+print_log "Cloning nwall at ${NWALL_REF}..."
+
+git clone --no-tags https://github.com/coalaura/nwall.git "${WORKDIR}/nwall"
+git -C "${WORKDIR}/nwall" fsck --full --no-dangling
+git -C "${WORKDIR}/nwall" checkout --detach "${NWALL_REF}"
+
+if [ "$(git -C "${WORKDIR}/nwall" rev-parse HEAD)" != "${NWALL_REF}" ]; then
+	print_log "ERROR: nwall checkout does not match pinned commit ${NWALL_REF}. Aborting."
+	exit 1
+fi
+
+if [ ! -f "${WORKDIR}/nwall/config" ]; then
+	print_log "ERROR: nwall source is missing its nginx module config file. Aborting."
+	exit 1
+fi
 
 # Brotli Module
 print_log "Cloning ngx_brotli at ${NGX_BROTLI_REF}..."
@@ -515,7 +533,7 @@ if ! grep -q "with-http_v3_module" "${RULES}"; then
 fi
 
 # Add modules - single line approach to avoid escaping issues
-sed -i "s|\./configure |./configure --add-module=${WORKDIR}/headers-more-nginx-module --add-module=${WORKDIR}/ngx_brotli |g" "${RULES}"
+sed -i "s|\./configure |./configure --add-module=${WORKDIR}/headers-more-nginx-module --add-module=${WORKDIR}/ngx_brotli --add-module=${WORKDIR}/nwall |g" "${RULES}"
 
 # Show patched result for debugging
 print_log "Patched configure line:"
@@ -549,7 +567,7 @@ print_log "Patched rules verified"
 ##
 
 # Update Changelog
-dch --local "+pq" -D "${CODENAME}" "Rebuild with Static OpenSSL ${OPENSSL_VER} + HTTP/3 + Brotli"
+dch --local "+pq" -D "${CODENAME}" "Rebuild with Static OpenSSL ${OPENSSL_VER} + HTTP/3 + Brotli + nwall"
 
 EXPECTED_BUILT_NGINX_DEB_VERSION=$(dpkg-parsechangelog -S Version)
 
@@ -706,7 +724,7 @@ if readelf -d "${NGINX_BINARY}" | grep -qE '\[(libssl|libcrypto)\.so'; then
 fi
 
 # Confirm the expected source and statically added modules were actually used.
-for required_option in "--with-http_v3_module" "--with-pcre-jit" "--add-module=${WORKDIR}/headers-more-nginx-module" "--add-module=${WORKDIR}/ngx_brotli"; do
+for required_option in "--with-http_v3_module" "--with-pcre-jit" "--add-module=${WORKDIR}/headers-more-nginx-module" "--add-module=${WORKDIR}/ngx_brotli" "--add-module=${WORKDIR}/nwall"; do
 	if ! grep -Fq -- "${required_option}" <<<"${NGINX_BUILD_INFO}"; then
 		print_log "ERROR: nginx was not built with required option: ${required_option}. Aborting."
 
