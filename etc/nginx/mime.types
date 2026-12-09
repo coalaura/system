@@ -42,7 +42,7 @@ types {
 	# Plain Text & Documents
 	##
 
-	text/plain                                       txt text;
+	text/plain                                       txt text md5 sha1 sha224 sha256 sha384 sha512 sfv;
 	text/markdown                                    md markdown mkd;
 	text/csv                                         csv;
 	text/tab-separated-values                        tsv;
