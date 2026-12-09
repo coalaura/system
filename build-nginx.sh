@@ -5,10 +5,9 @@ set -Eeuo pipefail
 # Configuration
 ##
 
-# apt-get update && apt-cache showsrc nginx | awk '$1 == "Version:" { print $2; exit }'
 NGINX_TRACK="stable"
-NGINX_DEB_VERSION="1.30.9-1~trixie"
 NGINX_UPSTREAM_VERSION="1.30.9"
+NGINX_DEB_REVISION="1"
 NGINX_SIGNING_KEY_FPRS=(
 	"8540A6F18833A80E9C1653A42FD21310B49F6B46" # signing-key-2@nginx.com
 	"573BFD6B3D8FBC641079A6ABABF5BD827BD9BF62" # signing-key@nginx.com
@@ -18,9 +17,14 @@ NGINX_SIGNING_KEY_FPRS=(
 OPENSSL_VER="4.1.1"
 OPENSSL_SHA256="cb6a1080edd2f71fd0cf785d57df479fe67998aa166151f407cb50e50db8fc62"
 
+# https://github.com/openresty/headers-more-nginx-module
 HEADERS_MORE_REF="e30b10e0bb1cfb042d76ba3a865410ff95d65660" # v0.42
+
+# https://github.com/coalaura/nwall
 NWALL_REF="2399ba8a2d8db84ed0b89591f72920783ba29cd1"
 
+# https://github.com/google/ngx_brotli
+# https://github.com/google/brotli
 NGX_BROTLI_REF="53e0fb55f250f48fe80c0ddbf6c0f7103cdbaae1" # updates Brotli submodule to v1.2.1
 BROTLI_REF="db24a98aed38a16de78cc05ca15cdd8dc2a0d92d" # v1.2.1
 
@@ -31,24 +35,10 @@ BROTLI_CFLAGS="-O3 -fPIC ${BUILD_CFLAGS}"
 STATIC_SSL_PATH="/opt/openssl-pq-static"
 WORKDIR="/root/build-nginx-pq"
 LOG_FILE="/root/nginx_build.log"
-CODENAME=$(
-	. /etc/os-release
-	printf '%s' "${VERSION_CODENAME:-}"
-)
 
 # Check we are root
 if [ "${EUID}" -ne 0 ]; then
 	printf 'ERROR: This script must be run as root. Aborting.\n' >&2
-	exit 1
-fi
-
-# Ensure nginx versions make sense
-if [[ "${NGINX_DEB_VERSION}" != "${NGINX_UPSTREAM_VERSION}"-* ]]; then
-	printf 'ERROR: NGINX Debian package version does not match upstream version.\n' >&2
-	printf '  NGINX_UPSTREAM_VERSION: %s\n' "${NGINX_UPSTREAM_VERSION}" >&2
-	printf '  NGINX_DEB_VERSION:      %s\n' "${NGINX_DEB_VERSION}" >&2
-	printf 'Expected NGINX_DEB_VERSION to begin with: %s-\n' "${NGINX_UPSTREAM_VERSION}" >&2
-
 	exit 1
 fi
 
@@ -93,14 +83,19 @@ function timer_stop() {
 # Platform preflight
 ##
 
-if [ "$(dpkg --print-architecture)" != "amd64" ]; then
-	print_log "ERROR: This script supports amd64 only; detected $(dpkg --print-architecture). Aborting."
+unset ID VERSION_CODENAME
+. /etc/os-release
 
+if [[ "${ID:-}" != "debian" && "${ID:-}" != "ubuntu" ]]; then
+	print_log "ERROR: Expected Debian or Ubuntu, detected ${ID:-unknown}. Aborting."
 	exit 1
 fi
 
-if [ "${CODENAME}" != "trixie" ]; then
-	print_log "ERROR: This script is pinned to trixie; detected ${CODENAME}. Aborting."
+CODENAME="${VERSION_CODENAME:?missing from /etc/os-release}"
+NGINX_DEB_VERSION="${NGINX_UPSTREAM_VERSION}-${NGINX_DEB_REVISION}~${CODENAME}"
+
+if [ "$(dpkg --print-architecture)" != "amd64" ]; then
+	print_log "ERROR: This script supports amd64 only; detected $(dpkg --print-architecture). Aborting."
 
 	exit 1
 fi
@@ -437,11 +432,10 @@ rm -f "${NGINX_SIGNING_KEY}" "${EXPECTED_NGINX_KEY_FPRS}" "${DOWNLOADED_NGINX_KE
 
 print_log "nginx repository signing-key set verified"
 
-# Stable repo is at /packages/debian, mainline is at /packages/mainline/debian
 if [ "${NGINX_TRACK}" = "mainline" ]; then
-	NGINX_REPO_URL="https://nginx.org/packages/mainline/debian"
+	NGINX_REPO_URL="https://nginx.org/packages/mainline/${ID}"
 else
-	NGINX_REPO_URL="https://nginx.org/packages/debian"
+	NGINX_REPO_URL="https://nginx.org/packages/${ID}"
 fi
 
 cat >/etc/apt/sources.list.d/nginx.list <<EOF
