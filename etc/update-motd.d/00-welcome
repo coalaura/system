@@ -1,60 +1,120 @@
 #!/bin/bash
 
-_get_utc_date_with_ordinal() {
-	day=$(date -u +%-d 2>/dev/null || date -u +%e | sed 's/^ //')
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
 
-	n=$((day % 100))
+readonly SSH_PORT=90
 
-	if [ "$n" -ge 11 ] && [ "$n" -le 13 ]; then
-		suf=th
-	else
-		case $((day % 10)) in
-			1) suf=st ;;
-			2) suf=nd ;;
-			3) suf=rd ;;
-			*) suf=th ;;
-		esac
-	fi
+function find_ssh_monitor() {
+    local pid=$1 exe monitor=
 
-	printf "%s the %s%s of %s, %s\n" "$(date -u '+%A')" "$day" "$suf" "$(date -u '+%B %Y')" "$(date -u '+%I:%M %p UTC')"
+    while (( pid > 1 )); do
+        exe=$(readlink "/proc/$pid/exe") || break
+
+        case ${exe%" (deleted)"} in
+            */sshd-session) monitor=$pid ;;
+            *) [[ -z $monitor ]] || break ;;
+        esac
+
+        pid=$(awk '$1 == "PPid:" { print $2; exit }' "/proc/$pid/status") || break
+        [[ $pid =~ ^[0-9]+$ ]] || break
+    done
+
+    [[ -n $monitor ]] && printf '%s\n' "$monitor"
 }
 
-printf "\n Hello %s, welcome back to %s" "$(whoami)" "$(hostname)"
+function get_kex() {
+    local pid=$1 ticks hz
 
-read -r CLIENT_IP CLIENT_PORT SERVER_IP SERVER_PORT <<< "$SSH_CONNECTION"
+    # Field 22 is the process start time. Strip PID and (comm) before counting.
+    ticks=$(awk '{ sub(/^.*\) /, ""); print $20 }' "/proc/$pid/stat") || return
+    hz=$(getconf CLK_TCK) || return
 
-PING=$(ss -tin "( sport = :$SERVER_PORT and dport = :$CLIENT_PORT )" 2>/dev/null | sed -nE 's/.*rtt:([0-9.]+)\/.*/\1/p' | awk '{ printf "%.0f", $1; exit }')
+    [[ $ticks =~ ^[0-9]+$ && $hz =~ ^[1-9][0-9]*$ ]] || return 1
 
-LOGS=$(journalctl -u ssh -b -n 500 --no-pager)
+    timeout 1s journalctl -b -q --no-pager -o short-monotonic \
+        "_PID=$pid" _UID=0 --grep='kex: algorithm: ' -n 1 |
+        awk -v ticks="$ticks" -v hz="$hz" '
+            /^\[ *[0-9]+\.[0-9]+\]/ {
+                sub(/^\[ */, "")
+                if ($0 + 0 < ticks / hz) next
+                if (!sub(/^.*kex: algorithm: /, "")) next
+                if ($1 ~ /^[A-Za-z0-9_.@+-]+$/) print $1
+            }
+        '
+}
 
-PID_LINE=$(printf '%s\n' "$LOGS" | grep -F "from $CLIENT_IP port $CLIENT_PORT " | grep -E 'sshd(-session)?\[' | tail -n 1)
-PID=$(echo "$PID_LINE" | sed -nE 's/.*sshd(-session)?\[([0-9]+)\].*/\2/p')
+function get_rtt() {
+    local pid=$1 inodes
 
-if [ -n "$PID" ]; then
-    ALGO_LINE=$(echo "$LOGS" | grep -E "sshd(-session)?\[$PID\]" | grep "kex: algorithm:" | tail -n 1)
-    ALGO=$(echo "$ALGO_LINE" | sed -n 's/.*kex: algorithm: \([^ ]*\).*/\1/p')
+    # Match the monitor's socket by inode, even if clients share a source port.
+    inodes=$(stat -Lc '%F %i' /proc/"$pid"/fd/* | awk '$1 == "socket" { print $2 }')
+    [[ -n $inodes ]] || return 1
+
+    timeout 1s ss -HntOei state established "sport = :$SSH_PORT" |
+        awk -v inodes="$inodes" '
+            BEGIN {
+                n = split(inodes, ids, "\n")
+                for (i = 1; i <= n; i++) owned[ids[i]] = 1
+            }
+            {
+                inode = rtt = ""
+                for (i = 1; i <= NF; i++) {
+                    if ($i ~ /^ino:[0-9]+$/) inode = substr($i, 5)
+                    if ($i ~ /^rtt:[0-9]+(\.[0-9]+)?\//) rtt = substr($i, 5) + 0
+                }
+                if (inode in owned) {
+                    matches++
+                    value = rtt
+                }
+            }
+            END {
+                if (matches == 1 && value != "")
+                    printf "%s", (value < 1 ? "<1" : sprintf("%.0f", value))
+            }
+        '
+}
+
+function print_utc_date() {
+    local weekday day month year time suffix
+
+    read -r weekday day month year time < <(date -u '+%A %-d %B %Y %I:%M %p UTC')
+
+    case $day in
+        11|12|13) suffix=th ;;
+        *1) suffix=st ;;
+        *2) suffix=nd ;;
+        *3) suffix=rd ;;
+        *) suffix=th ;;
+    esac
+
+    printf '  %s the %s%s of %s %s, %s\n\n' "$weekday" "$day" "$suffix" "$month" "$year" "$time"
+}
+
+kex=
+rtt=
+
+if monitor=$(find_ssh_monitor "$PPID" 2>/dev/null); then
+    kex=$(get_kex "$monitor" 2>/dev/null)
+    rtt=$(get_rtt "$monitor" 2>/dev/null)
 fi
 
-if [ -z "$ALGO" ]; then
-	ALGO="N/A"
+printf '\n Hello %s, welcome back to %s' "$(whoami)" "$(hostname)"
+
+case $kex in
+    mlkem768x25519-sha256)
+        printf ' \e[0;32m(^_^)\e[0;90m mlkem' ;;
+    sntrup761x25519-sha512|sntrup761x25519-sha512@openssh.com)
+        printf ' \e[0;32m(^_^)\e[0;90m sntrup' ;;
+    '')
+        printf ' \e[0;34m(._.)\e[0;90m n/a' ;;
+    *)
+        printf ' \e[0;33m(>_<)\e[0;90m %s' "$kex" ;;
+esac
+
+if [[ -n $rtt ]]; then
+    printf ' \e[0;90m· %s ms' "$rtt"
 fi
 
-if [[ "$ALGO" =~ sntrup761 ]]; then
-	printf " \e[0;32m(^_^)\e[0;90m sntrup\e[0m"
-elif [[ "$ALGO" =~ mlkem768 ]]; then
-	printf " \e[0;32m(^_^)\e[0;90m mlkem\e[0m"
-elif [[ "$ALGO" = "N/A" ]]; then
-	printf " \e[0;34m(._.)\e[0;90m n/a\e[0m"
-else
-	printf " \e[0;33m(>_<)\e[0;90m %s\e[0m" $ALGO
-fi
+printf '\e[0m\n'
 
-if [ -n "$PING" ]; then
-	printf " \e[0;90m· %s ms" "$PING"
-fi
-
-printf "\e[0m\n"
-
-printf "  %s\n" "$(_get_utc_date_with_ordinal)"
-
-printf "\n"
+print_utc_date
