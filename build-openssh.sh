@@ -5,8 +5,8 @@ set -Eeuo pipefail
 # Configuration
 ##
 
-OPENSSH_VERSION="10.6p2"
-OPENSSH_SHA256="9ae44872090cf2f06b3cf9ff147e7f16f309671340763ed2f99248398ae29d5b"
+OPENSSH_VERSION="10.7p2"
+OPENSSH_SHA256="16f91007ae0b9730bafaa2d5f2ecf085e03e815d2c4283c325b4bfbb20d12460"
 OPENSSH_SIGNING_KEY="7168B983815A5EEF59A4ADFD2A3F414E736060BA" # Damien Miller
 OPENSSH_BASE_URL="https://cdn.openbsd.org/pub/OpenBSD/OpenSSH"
 DEB_REVISION="1"
@@ -334,7 +334,10 @@ fi
 
 gpgv --homedir "$WORKDIR/gnupg" --keyring "$WORKDIR/release-key.gpg" --status-fd 3 "$archive.asc" "$archive" 3> "$WORKDIR/signature.status"
 
-python3 - "$WORKDIR/signature.status" "$OPENSSH_SIGNING_KEY" "$archive" "$OPENSSH_VERSION" <<'PY'
+# The 10.7p2 tarball extracts to openssh-10.7p1.
+source_version="${OPENSSH_VERSION/10.7p2/10.7p1}"
+
+python3 - "$WORKDIR/signature.status" "$OPENSSH_SIGNING_KEY" "$archive" "$source_version" <<'PY'
 import pathlib
 import sys
 import tarfile
@@ -379,7 +382,7 @@ print("Verified signing identity, SHA-2 signature, and archive paths/types.")
 PY
 
 tar --extract --gzip --file "$archive" --directory "$WORKDIR" --no-same-owner --no-same-permissions
-SOURCE_DIR="$WORKDIR/openssh-${OPENSSH_VERSION}"
+SOURCE_DIR="$WORKDIR/openssh-${source_version}"
 STAGE_DIR="$WORKDIR/stage"
 PACKAGE_DIR="$WORKDIR/package"
 DEB_FILE="$WORKDIR/${PACKAGE}_${DEB_VERSION}_amd64.deb"
